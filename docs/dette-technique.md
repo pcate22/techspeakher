@@ -1,5 +1,11 @@
 # Dette technique — Tech Speak'Her
 
+> **Session du 2026-12-02 — coût Neon** (`scripts/verifier-prod.mjs`,
+> `surveillance-prod.yml`). La surveillance de 30 min passe sans base ; le
+> contrôle complet tourne deux fois par jour après les crons Vercel. Ligne du
+> P0 3 mise à jour en conséquence, rien d'autre relu ce jour. Constat
+> d'exploitation dans `docs/exploitation.md` § Base de données.
+>
 > **Session du 2026-11-12 — Tremplin Devoxx France 2027** (page d'édition,
 > vitrine `/tremplin`, accueil, `/partenaires`, migration 076). SOLDÉ : le P1
 > « [décision produit] « Inscriptions ouvertes » sans aucune action possible »
@@ -400,7 +406,7 @@ ci-dessous, listées ici pour la traçabilité :
    `src/lib/journal-erreurs.ts` (ligne JSON structurée, chaîne de requête et
    en-têtes exclus, gardé par `journal-erreurs.test.ts`), et
    `.github/workflows/surveillance-prod.yml` rejoue un contrôle de prod toutes
-   les 30 min. Ce qui manque : **une alerte**. Il faut aller LIRE les logs
+   les 30 min (sans base ; complet deux fois par jour, depuis le 2026-12-02). Ce qui manque : **une alerte**. Il faut aller LIRE les logs
    Vercel pour savoir qu'une page a cassé — c'est ce que disent déjà
    `docs/principes-tests.md` (§ journal) et `docs/exploitation.md`
    (« À venir — Monitoring/alertes »). Restent aussi **hors journal** les ~126
