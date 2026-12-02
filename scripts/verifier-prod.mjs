@@ -14,12 +14,23 @@
 // créé, aucun e-mail envoyé, aucune écriture. Les parcours d'écriture restent
 // en CI, là où les conséquences sont nulles — ils ne seront jamais jouables ici.
 //
-// Usage : node scripts/verifier-prod.mjs [url]   (défaut : la production)
+// SANS BASE (`--sans-base`) : seuls les contrôles qui ne lisent pas Postgres.
+// Neon facture chaque réveil de la base (5 min de calcul au moins) : une
+// surveillance qui ouvre l'annuaire toutes les 30 min la tient éveillée et
+// suffit à faire la facture du mois. Ce mode garde le domaine, le certificat,
+// Vercel, la configuration de l'auth et les en-têtes, sans toucher la base.
+//
+// Usage : node scripts/verifier-prod.mjs [--sans-base] [url]   (défaut : la production)
 
-const BASE = (process.argv[2] ?? process.env.SMOKE_URL ?? "https://techspeakher.fr").replace(
-  /\/$/,
-  "",
-);
+const args = process.argv.slice(2);
+const SANS_BASE = args.includes("--sans-base");
+for (const a of args.filter((a) => a.startsWith("--") && a !== "--sans-base"))
+  console.warn(`Option inconnue ignorée : ${a}`);
+const BASE = (
+  args.find((a) => !a.startsWith("--")) ??
+  process.env.SMOKE_URL ??
+  "https://techspeakher.fr"
+).replace(/\/$/, "");
 
 /** Nombre de passes : un alias Vercel fraîchement posé met parfois quelques secondes. */
 const ESSAIS = 3;
@@ -41,19 +52,37 @@ async function recuperer(chemin, opts = {}) {
   return res;
 }
 
+function verifierEnTetes(res) {
+  const manquants = [
+    "content-security-policy",
+    "x-content-type-options",
+    "x-frame-options",
+  ].filter((h) => !res.headers.get(h));
+  if (manquants.length)
+    ko(
+      "Les en-têtes de sécurité sont posés",
+      `absents : ${manquants.join(", ")}`,
+    );
+  else ok("Les en-têtes de sécurité sont posés");
+}
+
 async function verifier() {
   echecs.length = 0;
 
   // 1. Le site répond, et ce n'est pas une coquille vide. Un déploiement cassé
-  //    peut très bien servir un 200 sur une page blanche.
-  try {
-    const res = await recuperer("/");
-    const html = await res.text();
-    if (res.status !== 200) ko("L'accueil répond", `statut ${res.status}`);
-    else if (!/Tech\s*Speak/i.test(html)) ko("L'accueil répond", "page servie sans son contenu");
-    else ok("L'accueil répond");
-  } catch (e) {
-    ko("L'accueil répond", e.message);
+  //    peut très bien servir un 200 sur une page blanche. L'accueil lit la
+  //    base, d'où son absence en mode sans base.
+  if (!SANS_BASE) {
+    try {
+      const res = await recuperer("/");
+      const html = await res.text();
+      if (res.status !== 200) ko("L'accueil répond", `statut ${res.status}`);
+      else if (!/Tech\s*Speak/i.test(html))
+        ko("L'accueil répond", "page servie sans son contenu");
+      else ok("L'accueil répond");
+    } catch (e) {
+      ko("L'accueil répond", e.message);
+    }
   }
 
   // 2. L'AUTHENTIFICATION EST CONFIGURÉE.
@@ -62,14 +91,33 @@ async function verifier() {
   //    tout le monde est refusé). Mesuré. C'est exactement ce qui rendait
   //    l'ancien test d'accès incapable d'échouer. Le témoin fiable est la route
   //    de session : 200 quand tout va bien, 500 « problem with the server
-  //    configuration » dès qu'AUTH_SECRET manque.
+  //    configuration » dès qu'AUTH_SECRET manque. Sans cookie, la session
+  //    JWT ne lit pas la base : ce contrôle reste en mode sans base.
   try {
     const res = await recuperer("/api/auth/session");
     if (res.status !== 200)
-      ko("L'authentification est configurée", `session → ${res.status} (AUTH_SECRET absent ?)`);
+      ko(
+        "L'authentification est configurée",
+        `session → ${res.status} (AUTH_SECRET absent ?)`,
+      );
     else ok("L'authentification est configurée");
   } catch (e) {
     ko("L'authentification est configurée", e.message);
+  }
+
+  // robots.txt est statique : il ne lit pas la base et porte les mêmes en-têtes
+  // que tout le site. Il ne remplace pas l'accueil (aucun rendu serveur
+  // vérifié) : ce rendu attend les deux passages complets du jour.
+  if (SANS_BASE) {
+    try {
+      const res = await recuperer("/robots.txt");
+      if (res.status !== 200) ko("/robots.txt répond", `statut ${res.status}`);
+      else ok("/robots.txt répond");
+      verifierEnTetes(res);
+    } catch (e) {
+      ko("/robots.txt répond", e.message);
+    }
+    return echecs.length === 0;
   }
 
   // 3. LA BASE EST JOIGNABLE DEPUIS LA PRODUCTION — le contrôle le plus
@@ -103,18 +151,22 @@ async function verifier() {
     } else {
       const items = await res.json();
       ok(`L'index de recherche répond (${items.length} fiche(s))`);
-      const premiere = items.find((i) => typeof i.url === "string" && i.url.startsWith("/"));
+      const premiere = items.find(
+        (i) => typeof i.url === "string" && i.url.startsWith("/"),
+      );
       if (!premiere) {
         console.log("  · aucune fiche publiée : contrôle de fiche ignoré");
       } else {
         const f = await recuperer(premiere.url);
         const html = await f.text();
-        if (f.status !== 200) ko("Une fiche s'affiche", `${premiere.url} → ${f.status}`);
+        if (f.status !== 200)
+          ko("Une fiche s'affiche", `${premiere.url} → ${f.status}`);
         else ok("Une fiche s'affiche");
         // Le joyau du site : l'adresse d'une speakeuse ne sort jamais. Aucune
         // fiche ne porte de `mailto:` (le contact passe par un relais modéré) ;
         // les seuls du dépôt vivent sur /code-de-conduite et l'espace privé.
-        if (/mailto:/i.test(html)) ko("Aucune adresse sur une fiche", `${premiere.url} en porte une`);
+        if (/mailto:/i.test(html))
+          ko("Aucune adresse sur une fiche", `${premiere.url} en porte une`);
         else ok("Aucune adresse sur une fiche");
       }
     }
@@ -124,12 +176,7 @@ async function verifier() {
 
   // 5. La configuration Next a bien été appliquée au déploiement.
   try {
-    const res = await recuperer("/");
-    const manquants = ["content-security-policy", "x-content-type-options", "x-frame-options"].filter(
-      (h) => !res.headers.get(h),
-    );
-    if (manquants.length) ko("Les en-têtes de sécurité sont posés", `absents : ${manquants.join(", ")}`);
-    else ok("Les en-têtes de sécurité sont posés");
+    verifierEnTetes(await recuperer("/"));
   } catch (e) {
     ko("Les en-têtes de sécurité sont posés", e.message);
   }
@@ -148,12 +195,16 @@ async function verifier() {
   return echecs.length === 0;
 }
 
-console.log(`Vérification du déploiement : ${BASE}\n`);
+console.log(
+  `Vérification du déploiement : ${BASE}${SANS_BASE ? " (sans base)" : ""}\n`,
+);
 
 let succes = false;
 for (let essai = 1; essai <= ESSAIS; essai++) {
   if (essai > 1) {
-    console.log(`\n… nouvelle tentative ${essai}/${ESSAIS} dans ${ATTENTE_MS / 1000}s (propagation)\n`);
+    console.log(
+      `\n… nouvelle tentative ${essai}/${ESSAIS} dans ${ATTENTE_MS / 1000}s (propagation)\n`,
+    );
     await new Promise((r) => setTimeout(r, ATTENTE_MS));
   }
   succes = await verifier();
