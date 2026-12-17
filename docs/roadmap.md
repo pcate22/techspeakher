@@ -4,7 +4,7 @@
 > la dette technique : `docs/dette-technique.md`. Pour l'étude d'import des
 > talks : `docs/faisabilite-import-talks.md`.
 >
-> Dernière mise à jour : **2026-11-12** (section « Tremplin Devoxx France
+> Dernière mise à jour : **2026-12-02** (section « Coût Neon » seule) ; **2026-11-12** (section « Tremplin Devoxx France
 > 2027 » seule, et la ligne Devoxx de « Landing partenaires ») ; **2026-11-04** (section « Header Nous rejoindre,
 > page bénévole » seule : conditions des coachs et du jury) ; **2026-10-16**
 > (section « Reprise humaine du code » seule) ; **2026-10-15** (sections « Navigation connectée »,
@@ -904,3 +904,15 @@ sélecteur `listEditionOptions` et hérite donc de la même limite.
 - **Nits de revue laissés de côté** : CTA héro « Ajouter un talk » à rendre
   cohérent quand des suggestions attendent ; index `idx_talk_suggestions_profile_statut`
   possiblement redondant avec l'UNIQUE `(profile_id, event_id, external_id)`.
+
+## Coût Neon (état au 2026-12-02)
+
+La surveillance de production réveillait la base 48 fois par jour (facture de
+novembre : 15,02 $, presque tout en calcul). Depuis le 2026-12-02 elle passe
+sans base, et le contrôle complet tourne deux fois par jour après les crons
+(`docs/exploitation.md` § Base de données).
+
+**À décider (Cateline)** : après une ou deux semaines, lire la consommation
+dans la console Neon du compte techspeakher. Si elle reste sous 100 CU-heures
+par mois, repasser en offre Free. Reprendre là.
+

@@ -261,7 +261,7 @@ test. Trois familles de pannes lui échappent **par construction** — d'où tro
 | Étage | Répond à | Où |
 |---|---|---|
 | Contrôle après déploiement | « ce qu'on vient de mettre en ligne fonctionne-t-il ? » | `scripts/verifier-prod.mjs`, joué par le job production |
-| Surveillance continue | « le site répond-il encore, maintenant ? » | `.github/workflows/surveillance-prod.yml`, toutes les 30 min |
+| Surveillance continue | « le site répond-il encore, maintenant ? » | `.github/workflows/surveillance-prod.yml` : toutes les 30 min sans base (`--sans-base`), complet deux fois par jour après les crons |
 | Journal des erreurs | « qu'est-ce qui casse chez de vraies personnes ? » | `src/lib/journal-erreurs.ts`, via `onRequestError` |
 
 **Le contrôle après déploiement se juge sur le CONTENU, pas sur les codes de
