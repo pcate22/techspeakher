@@ -181,7 +181,7 @@ jobs:
         run: npx wait-on http://localhost:3000 --timeout 30000
 
       - name: Lighthouse audit
-        uses: treosh/lighthouse-ci-action@v12
+        uses: treosh/lighthouse-ci-action@v13
         with:
           urls: |
             http://localhost:3000
